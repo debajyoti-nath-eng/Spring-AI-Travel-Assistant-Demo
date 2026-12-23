@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wanderly Travel Assistant - Spring AI demo</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+    <h1>Wanderly Travel Assistant</h1>
+    <p>A Spring AI demo. Each tab calls one REST endpoint and shows one feature. Wanderly Travel is fictional.</p>
+</header>
+
+<nav id="tabs">
+    <button data-tab="chat" class="active">Chat &amp; streaming</button>
+    <button data-tab="template">Prompt template</button>
+    <button data-tab="planner">Structured output</button>
+    <button data-tab="agent">Tool calling</button>
+    <button data-tab="memory">Chat memory</button>
+    <button data-tab="rag">RAG</button>
+    <button data-tab="embeddings">Embeddings</button>
+</nav>
+
+<main>
+    <!-- Chat and streaming -->
+    <section id="chat" class="panel active">
+        <h2>ChatClient, system prompt and streaming</h2>
+        <p class="hint"><code>POST /api/chat</code> waits for the whole reply; <code>GET /api/chat/stream</code>
+            sends it as server-sent events while the model writes. Code: <code>chat/ChatService.java</code></p>
+        <form id="chat-form">
+            <textarea name="message" rows="3" required>What should I pack for a weekend in Amsterdam in November?</textarea>
+            <label class="inline"><input type="checkbox" name="stream" checked> Stream the reply</label>
+            <button type="submit">Send</button>
+        </form>
+        <div class="output" id="chat-out"></div>
+        <div class="meta" id="chat-meta"></div>
+    </section>
+
+    <!-- Prompt template -->
+    <section id="template" class="panel">
+        <h2>Prompt template</h2>
+        <p class="hint">Fills <code>{city}</code>, <code>{style}</code> and <code>{days}</code> in
+            <code>prompts/destination.st</code>. Endpoint: <code>POST /api/chat/destination</code></p>
+        <form id="template-form" class="grid">
+            <label>City <input name="city" value="Lisbon" required></label>
+            <label>Trip style <input name="style" value="food and culture" required></label>
+            <label>Days <input name="days" type="number" min="1" max="30" value="3" required></label>
+            <button type="submit">Describe</button>
+        </form>
+        <div class="output" id="template-out"></div>
+    </section>
+
+    <!-- Structured output -->
+    <section id="planner" class="panel">
+        <h2>Structured output</h2>
+        <p class="hint">The reply is mapped to the <code>TripPlan</code> record with <code>.entity(TripPlan.class)</code>.
+            Endpoint: <code>POST /api/planner/plan</code></p>
+        <form id="planner-form" class="grid">
+            <label>Destination <input name="destination" value="Kyoto" required></label>
+            <label>Days <input name="days" type="number" min="1" max="7" value="3" required></label>
+            <label>Interests <input name="interests" value="temples, gardens and food" required></label>
+            <button type="submit">Plan the trip</button>
+        </form>
+        <div id="planner-out"></div>
+        <details><summary>Raw JSON</summary><pre id="planner-json"></pre></details>
+        <hr>
+        <p class="hint">A list instead of one object: <code>.entity(new ParameterizedTypeReference&lt;List&lt;DestinationIdea&gt;&gt;() {})</code>.
+            Endpoint: <code>POST /api/planner/ideas</code></p>
+        <form id="ideas-form" class="grid">
+            <label>Wish <input name="preference" value="quiet beaches in Europe in May" required></label>
+            <label>How many <input name="count" type="number" min="1" max="5" value="3" required></label>
+            <button type="submit">Suggest</button>
+        </form>
+        <ul id="ideas-out"></ul>
+    </section>
+
+    <!-- Tool calling -->
+    <section id="agent" class="panel">
+        <h2>Tool calling</h2>
+        <p class="hint">The model may call the <code>@Tool</code> methods in <code>tools/TravelTools.java</code>:
+            bookings, weather, today's date and currency. Endpoint: <code>POST /api/agent</code></p>
+        <div class="examples">
+            <button type="button" data-example="What is the status of booking WT-1003?">Booking status</button>
+            <button type="button" data-example="I have booking WT-1001. What weather can I expect on my departure day?">Weather for my trip</button>
+            <button type="button" data-example="How much is 1275.50 EUR in Icelandic kronur?">Currency</button>
+            <button type="button" data-example="What is today's date?">Today's date</button>
+        </div>
+        <form id="agent-form">
+            <textarea name="message" rows="2" required>I have booking WT-1001. What weather can I expect on my departure day?</textarea>
+            <button type="submit">Ask</button>
+        </form>
+        <div class="output" id="agent-out"></div>
+        <div class="meta" id="agent-meta"></div>
+        <details><summary>Sample bookings</summary><pre id="bookings"></pre></details>
+    </section>
+
+    <!-- Chat memory -->
+    <section id="memory" class="panel">
+        <h2>Chat memory</h2>
+        <p class="hint"><code>MessageChatMemoryAdvisor</code> adds earlier messages of the same conversation to each
+            prompt. Change the conversation id to start over. Endpoint: <code>POST /api/conversations/{id}/messages</code></p>
+        <form id="memory-form" class="grid">
+            <label>Conversation id <input name="id" value="traveller-1" pattern="[A-Za-z0-9._\-]{1,64}" required></label>
+            <label class="wide">Message <input name="message" value="Hi, I am Priya and I want to visit Japan in spring." required></label>
+            <button type="submit">Send</button>
+            <button type="button" id="memory-clear" class="secondary">Clear conversation</button>
+        </form>
+        <p class="hint">Then ask, for example: <em>What is my name and where do I want to go?</em></p>
+        <div id="memory-log" class="log"></div>
+    </section>
+
+    <!-- RAG -->
+    <section id="rag" class="panel">
+        <h2>Retrieval augmented generation</h2>
+        <p class="hint">Questions are answered from the Wanderly documents in <code>src/main/resources/knowledge</code>
+            through <code>QuestionAnswerAdvisor</code> and a <code>SimpleVectorStore</code>.
+            Endpoint: <code>POST /api/knowledge/ask</code></p>
+        <p class="meta" id="rag-status"></p>
+        <div class="examples">
+            <button type="button" data-rag="How much does an extra checked bag cost?">Extra bag</button>
+            <button type="button" data-rag="I cancel 10 days before departure. How much do I get back?">Cancellation</button>
+            <button type="button" data-rag="Is skiing covered by the Basic Cover insurance?">Insurance</button>
+            <button type="button" data-rag="How many miles do I need for Voyager status?">Loyalty</button>
+        </div>
+        <form id="rag-form">
+            <input name="question" value="How much does an extra checked bag cost?" required>
+            <button type="submit">Ask</button>
+            <button type="button" id="rag-search" class="secondary">Only search (no model)</button>
+        </form>
+        <div class="output" id="rag-out"></div>
+        <div id="rag-sources"></div>
+    </section>
+
+    <!-- Embeddings -->
+    <section id="embeddings" class="panel">
+        <h2>Embeddings</h2>
+        <p class="hint">Both texts are turned into vectors by the <code>EmbeddingModel</code>; the cosine similarity
+            shows how close their meanings are. Endpoint: <code>POST /api/embeddings/similarity</code></p>
+        <form id="embed-form" class="grid">
+            <label class="wide">Text A <input name="a" value="Can I bring my skis on the plane?" required></label>
+            <label class="wide">Text B <input name="b" value="Sports equipment counts as an extra checked bag." required></label>
+            <button type="submit">Compare</button>
+        </form>
+        <div class="output" id="embed-out"></div>
+    </section>
+</main>
+
+<footer>Spring Boot + Spring AI demo. Replies come from a language model and can be wrong.</footer>
+<script src="app.js"></script>
+</body>
+</html>

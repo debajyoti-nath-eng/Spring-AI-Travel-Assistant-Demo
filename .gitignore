@@ -1,0 +1,25 @@
+# Build output
+target/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Local secrets and scan reports (never commit)
+.env
+*.env
+credentials*.txt
+security-reports/
+
+# Stray file from "2>NUL" in Git Bash (Windows reserved name)
+/NUL
