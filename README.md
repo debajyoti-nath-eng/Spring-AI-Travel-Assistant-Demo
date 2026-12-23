@@ -16,6 +16,11 @@ needed; OpenAI and Anthropic can be switched on with a Spring profile. The tests
 
 ![Tool calling](docs/screenshots/tool-calling.jpg)
 
+## Architecture and business documentation
+
+- [Architecture](docs/ARCHITECTURE.md) - system context, components, runtime flows, API, state, deployment, and quality characteristics.
+- [Business overview](docs/BUSINESS.md) - product goals, personas, customer journeys, business rules, scope, risks, and rollout roadmap.
+
 ## Stack
 
 | Layer | Technology | Version |
